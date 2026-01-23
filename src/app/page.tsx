@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BottomNav } from "@/components/BottomNav";
 import { useAuth } from "@/context/AuthContext";
 import { AlarmService, Alarm } from "@/services/alarmService";
@@ -8,14 +9,29 @@ import { History } from "lucide-react";
 
 export default function Home() {
   const { user, signIn } = useAuth();
+  const router = useRouter();
+  const [alarms, setAlarms] = useState<Alarm[]>([]);
+  const [historyIds, setHistoryIds] = useState<Set<string>>(new Set());
   const [nextAlarm, setNextAlarm] = useState<Alarm | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     if (!user) return;
     try {
-      const alarms = await AlarmService.getUserAlarms(user.uid);
-      const next = AlarmService.getNextAlarm(alarms);
+      setLoading(true);
+      // 1. Get Alarms
+      const userAlarms = await AlarmService.getUserAlarms(user.uid);
+      
+      // 2. Get Today's History to know what's taken
+      const todayHistory = await HistoryService.getTodayHistory(user.uid);
+      const takenIds = new Set(todayHistory.map(h => h.medicineId));
+      setHistoryIds(takenIds);
+
+      // 3. Filter "Active" alarms for Next Pill calculation
+      const activeAlarms = userAlarms.filter(a => !takenIds.has(a.id!));
+      const next = AlarmService.getNextAlarm(activeAlarms);
+      
+      setAlarms(userAlarms);
       setNextAlarm(next);
     } catch (error) {
       console.error(error);
@@ -32,14 +48,36 @@ export default function Home() {
     if (!user || !nextAlarm || !nextAlarm.id) return;
     try {
       await HistoryService.logIntake(user.uid, nextAlarm.id, nextAlarm.medicineName, "TAKEN");
-      alert("Great job! Pill taken.");
-      // In a real app, we'd calculate the *next* next alarm here
-      fetchData(); 
+      // Optimistic Update
+      setHistoryIds(prev => new Set(prev).add(nextAlarm.id!));
+      setNextAlarm(null); 
+      fetchData(); // Sync properly
     } catch (error) {
       console.error(error);
       alert("Failed to log intake");
     }
   };
+
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (confirm("Delete this alarm permanently?")) {
+        await AlarmService.deleteAlarm(id);
+        fetchData();
+    }
+  }
+
+  const handleEdit = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    router.push(`/edit/${id}`);
+  }
+
+  // Sort: Active first, then by time
+  const sortedAlarms = [...alarms].sort((a, b) => {
+     const aTaken = historyIds.has(a.id!) ? 1 : 0;
+     const bTaken = historyIds.has(b.id!) ? 1 : 0;
+     if (aTaken !== bTaken) return aTaken - bTaken;
+     return a.time.localeCompare(b.time);
+  });
 
   return (
     <div className="min-h-screen pb-32 bg-slate-50">
@@ -85,28 +123,58 @@ export default function Home() {
                 </button>
              </div>
           ) : (
-             <div className="py-8 text-center">
-                <p className="text-slate-400 font-medium">No meds left for today 🎉</p>
+             <div className="py-8 text-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                <p className="text-slate-400 font-medium">All caught up! 🎉</p>
+                <p className="text-slate-300 text-sm mt-1">No more meds for today.</p>
              </div>
           )}
         </section>
 
-        {/* Today's Schedule Preview */}
+        {/* All Alarms List */}
         <section>
           <div className="flex items-center justify-between mb-4 px-2">
-            <h3 className="text-lg font-bold text-slate-800">Timeline</h3>
-            <span className="text-primary-600 text-sm font-semibold">View All</span>
+            <h3 className="text-lg font-bold text-slate-800">Your Medicines</h3>
           </div>
           <div className="space-y-3">
-             <div className="p-5 bg-white rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
-                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                    <History size={20} />
-                </div>
-                <div>
-                    <h4 className="font-bold text-slate-700">History Log</h4>
-                    <p className="text-sm text-slate-400">Track your intake</p>
-                </div>
-             </div>
+             {sortedAlarms.map(alarm => {
+                 const isTaken = historyIds.has(alarm.id!);
+                 return (
+                 <div key={alarm.id} className={`p-4 rounded-2xl border flex items-center justify-between transition-all ${
+                     isTaken ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-100 shadow-sm'
+                 }`}>
+                    <div className="flex items-center space-x-4">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
+                            isTaken ? 'bg-slate-200 text-slate-400' : 'bg-primary-50 text-primary-500'
+                        }`}>
+                            {isTaken ? <History size={18}/> : alarm.medicineName[0]}
+                        </div>
+                        <div>
+                            <h4 className={`font-bold ${isTaken ? 'text-slate-500 line-through' : 'text-slate-700'}`}>{alarm.medicineName}</h4>
+                            <p className="text-sm text-slate-400 font-mono">{alarm.time}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                        {!isTaken && (
+                            <button 
+                                onClick={(e) => handleEdit(alarm.id!, e)}
+                                className="p-2 text-slate-300 hover:text-primary-500 hover:bg-primary-50 rounded-full transition-colors"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                        )}
+                        <button 
+                            onClick={(e) => handleDelete(alarm.id!, e)}
+                            className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                 </div>
+                 );
+             })}
+             {!alarms.length && !loading && (
+                 <div className="text-center p-6 text-slate-400 text-sm">No medicines added yet.</div>
+             )}
           </div>
         </section>
       </main>

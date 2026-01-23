@@ -36,12 +36,15 @@ export const HistoryService = {
 
     const q = query(
       collection(db, HISTORY_COLLECTION),
-      where("userId", "==", userId),
-      where("takenAt", ">=", startTimestamp),
-      orderBy("takenAt", "desc")
+      where("userId", "==", userId)
     );
 
     const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as HistoryItem));
+    const docs = querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as HistoryItem));
+    
+    // Client-side sort and filter
+    return docs
+      .filter(item => item.takenAt.toDate() >= startOfToday)
+      .sort((a, b) => b.takenAt.seconds - a.takenAt.seconds);
   },
 };

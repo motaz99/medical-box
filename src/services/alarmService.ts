@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, where, Timestamp } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, Timestamp, deleteDoc, doc } from "firebase/firestore";
 
 export interface Alarm {
   id?: string;
@@ -33,6 +33,10 @@ export const AlarmService = {
     const q = query(collection(db, ALARMS_COLLECTION), where("userId", "==", userId));
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Alarm));
+  },
+
+  async deleteAlarm(alarmId: string) {
+    await deleteDoc(doc(db, ALARMS_COLLECTION, alarmId));
   },
 
   getNextAlarm(alarms: Alarm[]): Alarm | null {
