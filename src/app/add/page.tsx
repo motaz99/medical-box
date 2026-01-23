@@ -33,31 +33,31 @@ export default function AddAlarm() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <header className="bg-white p-4 border-b border-slate-200 sticky top-0 z-10">
-        <h1 className="text-xl font-bold text-center text-slate-800">Add Medicine</h1>
+    <div className="min-h-screen bg-slate-50 pb-32">
+      <header className="bg-white p-6 pt-12 border-b border-slate-100 sticky top-0 z-40">
+        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Add Medicine</h1>
       </header>
 
       <main className="p-6">
-         <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-               <label className="block text-sm font-medium text-slate-700 mb-2">Medicine Name</label>
+         <form onSubmit={handleSubmit} className="space-y-8">
+            <div className="space-y-4">
+               <label className="block text-sm font-bold text-slate-400 uppercase tracking-wider">Medicine Details</label>
                <input
                  type="text"
                  required
-                 placeholder="e.g. Aspirin"
-                 className="w-full p-4 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all outline-none"
+                 placeholder="Medicine Name (e.g. Aspirin)"
+                 className="w-full p-5 rounded-2xl bg-white border border-slate-100 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-lg font-medium placeholder:text-slate-300 shadow-sm"
                  value={formData.medicineName}
                  onChange={(e) => setFormData({...formData, medicineName: e.target.value})}
                />
             </div>
 
-            <div>
-               <label className="block text-sm font-medium text-slate-700 mb-2">Time</label>
+            <div className="space-y-4">
+               <label className="block text-sm font-bold text-slate-400 uppercase tracking-wider">Schedule Time</label>
                <input
                  type="time"
                  required
-                 className="w-full p-4 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all outline-none"
+                 className="w-full p-5 rounded-2xl bg-white border border-slate-100 focus:border-primary-500 focus:ring-4 focus:ring-primary-100 transition-all outline-none text-2xl font-bold text-slate-800 shadow-sm appearance-none"
                  value={formData.time}
                  onChange={(e) => setFormData({...formData, time: e.target.value})}
                />
@@ -66,9 +66,9 @@ export default function AddAlarm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold text-lg shadow-lg shadow-blue-200 hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="fixed bottom-24 left-6 right-6 bg-primary-600 text-white py-4 rounded-2xl font-bold text-lg shadow-xl shadow-primary-500/30 hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:scale-100"
             >
-               {loading ? "Saving..." : "Save Alarm"}
+               {loading ? "Saving..." : "Create Schedule"}
             </button>
          </form>
       </main>
