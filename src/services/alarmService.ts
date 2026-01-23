@@ -34,4 +34,29 @@ export const AlarmService = {
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Alarm));
   },
+
+  getNextAlarm(alarms: Alarm[]): Alarm | null {
+    if (!alarms.length) return null;
+
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+    // Sort alarms by time
+    const sortedAlarms = [...alarms].sort((a, b) => {
+      const [h1, m1] = a.time.split(":").map(Number);
+      const [h2, m2] = b.time.split(":").map(Number);
+      return h1 * 60 + m1 - (h2 * 60 + m2);
+    });
+
+    // Find first alarm after now
+    for (const alarm of sortedAlarms) {
+      const [h, m] = alarm.time.split(":").map(Number);
+      if (h * 60 + m > currentMinutes) {
+        return alarm;
+      }
+    }
+
+    // If no alarm left today, return first alarm of tomorrow (first in sorted list)
+    return sortedAlarms[0];
+  }
 };
